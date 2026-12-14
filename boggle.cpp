@@ -95,5 +95,32 @@ bool boggleHelper(const std::set<std::string>& dict, const std::set<std::string>
 								   std::string word, std::set<std::string>& result, unsigned int r, unsigned int c, int dr, int dc)
 {
 //add your solution here!
+  if(r >= board.size() || c >= board[0].size()){
+    return false;
+  }
 
+  //return true when a word was inserted on this or a deeper call.
+  word += board[r][c];
+
+  //current string of word is a prefix to some word, continue searching
+  bool foundLonger;
+  if(prefix.find(word) != prefix.end()){
+    //check if we found a longer word 
+    //the EAR vs EARS example
+    foundLonger = boggleHelper(dict, prefix, board, word, result, r + dr, c + dc, dr, dc);
+  }
+
+  if(foundLonger){
+    //no need to insert, it would have already done that in the deeper call
+    return true;
+  }
+
+  //if didnt get a longer word, check if current word is in dict
+  //if it is return true, else return false
+  if(dict.find(word) != dict.end()){
+    result.insert(word);
+    return true;
+  }
+
+  return false;
 }

@@ -35,7 +35,7 @@ struct LinearProber : public Prober<KeyType> {
     {
         // Complete the condition below that indicates failure
         // to find the key or an empty slot
-        if( /* Fill me in */ ) {
+        if(this->numProbes_ >= this->m_) {
             return this->npos; 
         }
         HASH_INDEX_T loc = (this->start_ + this->numProbes_) % this->m_;
@@ -102,9 +102,12 @@ public:
     // To be completed
     HASH_INDEX_T next() 
     {
-
-
-
+      if(this->numProbes_ >= this->m_) {
+        return this->npos; 
+      }
+      HASH_INDEX_T loc = (this->start_ + dhstep_ * this->numProbes_) % this->m_;
+      this->numProbes_++;
+      return loc;
     }
 };
 
@@ -270,7 +273,9 @@ private:
     HASH_INDEX_T mIndex_;  // index to CAPACITIES
 
     // ADD MORE DATA MEMBERS HERE, AS NECESSARY
-
+    float resizeAlpha_;
+    int size_;
+    int used_;
 };
 
 // ----------------------------------------------------------------------------
@@ -293,44 +298,69 @@ HashTable<K,V,Prober,Hash,KEqual>::HashTable(
        :  hash_(hash), kequal_(kequal), prober_(prober)
 {
     // Initialize any other data members as necessary
-
+    totalProbes_ = 0;
+    mIndex_ = 0;
+    resizeAlpha_ = resizeAlpha;
+    size_ = 0;
+    used_ = 0;
+    table_ = std::vector<HashItem*>(CAPACITIES[mIndex_], nullptr);
 }
 
 // To be completed
 template<typename K, typename V, typename Prober, typename Hash, typename KEqual>
 HashTable<K,V,Prober,Hash,KEqual>::~HashTable()
 {
-
+  for(int i = 0; i < size_; i++){
+    delete table_[i];
+  }
 }
 
 // To be completed
 template<typename K, typename V, typename Prober, typename Hash, typename KEqual>
 bool HashTable<K,V,Prober,Hash,KEqual>::empty() const
 {
-
+  return size_ == 0;
 }
 
 // To be completed
 template<typename K, typename V, typename Prober, typename Hash, typename KEqual>
 size_t HashTable<K,V,Prober,Hash,KEqual>::size() const
 {
-
+  return size_;
 }
 
 // To be completed
 template<typename K, typename V, typename Prober, typename Hash, typename KEqual>
 void HashTable<K,V,Prober,Hash,KEqual>::insert(const ItemType& p)
 {
+  float current_lf = used_/CAPACITIES[mIndex_];
+  if(current_lf >= resizeAlpha_){
+    resize();
+  }
 
-
+  HASH_INDEX_T pos_to_insert = probe(p.first);
+  if(pos_to_insert == npos){
+    throw std::logic_error("No available position to insert");
+  }
+  if(table_[pos_to_insert] == nullptr){
+    table_[pos_to_insert] = new HashItem(p);
+    size_++;
+    used_++;
+  }
+  else{
+    table_[pos_to_insert]->item.second = p.second;
+  }
 }
 
 // To be completed
 template<typename K, typename V, typename Prober, typename Hash, typename KEqual>
 void HashTable<K,V,Prober,Hash,KEqual>::remove(const KeyType& key)
 {
-
-
+  HashItem* item = internalFind(key);
+  if(item != nullptr){
+    item->deleted = true;
+    size_--;
+  }
 }
 
 
@@ -404,8 +434,26 @@ typename HashTable<K,V,Prober,Hash,KEqual>::HashItem* HashTable<K,V,Prober,Hash,
 template<typename K, typename V, typename Prober, typename Hash, typename KEqual>
 void HashTable<K,V,Prober,Hash,KEqual>::resize()
 {
+  //mIndex_ is CURRENT size, we need to check for 
+  //size after next addition to the hash table,
+  //so mIndex_+1
+  if(mIndex_ + 1 >= 28){
+    throw std::logic_error("out of capacity");
+  }
 
-    
+  mIndex_++;
+  std::vector<HashItem*> toCopy = table_;
+  table_ = std::vector<HashItem*>(CAPACITIES[mIndex_], nullptr);
+  for(int i = 0; i < toCopy.size(); i++){
+    HashItem* item = toCopy[i];
+    if(item->deleted){
+      delete item;
+    }
+    else if(item != nullptr){
+      table_[probe(item->item.first)];
+      used_++;
+    }
+  }
 }
 
 // Almost complete
@@ -424,7 +472,7 @@ HASH_INDEX_T HashTable<K,V,Prober,Hash,KEqual>::probe(const KeyType& key) const
         }
         // fill in the condition for this else if statement which should 
         // return 'loc' if the given key exists at this location
-        else if(/* Fill me in */) {
+        else if(table_[loc]->deleted == false && kequal_(table_[loc]->item.first, key)) {
             return loc;
         }
         loc = prober_.next();
